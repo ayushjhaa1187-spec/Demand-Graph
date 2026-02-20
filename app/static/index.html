@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vertical Demand Graph</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-900 font-sans" x-data="dashboard()">
+
+    <!-- Header -->
+    <header class="bg-white shadow">
+        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <h1 class="text-3xl font-bold text-gray-900">Vertical Demand Graph</h1>
+            <span class="text-sm bg-blue-100 text-blue-800 py-1 px-3 rounded-full">Live Signal</span>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        <div class="px-4 py-6 sm:px-0">
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                <!-- Main Feed: Company Signals -->
+                <div class="lg:col-span-2">
+                    <h2 class="text-xl font-semibold mb-4">Real-Time Intent Signals</h2>
+                    <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                        <ul role="list" class="divide-y divide-gray-200">
+
+                            <template x-for="company in companies" :key="company.id">
+                                <li class="block hover:bg-gray-50 transition duration-150">
+                                    <div class="px-4 py-4 sm:px-6">
+                                        <div class="flex items-center justify-between">
+                                            <p class="text-sm font-medium text-indigo-600 truncate" x-text="company.name"></p>
+                                            <div class="ml-2 flex-shrink-0 flex">
+                                                <template x-if="company.signal_count > 0">
+                                                    <p class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                                        <span x-text="company.signal_count"></span> Signals
+                                                    </p>
+                                                </template>
+                                                <template x-if="company.signal_count === 0">
+                                                    <p class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                        Stable
+                                                    </p>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="mt-2 sm:flex sm:justify-between">
+                                            <div class="sm:flex">
+                                                <p class="flex items-center text-sm text-gray-500">
+                                                    <svg class="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/>
+                                                    </svg>
+                                                    <span x-text="company.job_count + ' Open Roles'"></span>
+                                                </p>
+                                                <p class="mt-2 flex items-center text-sm text-gray-500 sm:mt-0 sm:ml-6">
+                                                    <svg class="flex-shrink-0 mr-1.5 h-5 w-5 text-gray-400" fill="currentColor" viewBox="0 0 20 20">
+                                                        <path d="M4 3a2 2 0 100 4h12a2 2 0 100-4H4z" />
+                                                        <path fill-rule="evenodd" d="M3 8h14v7a2 2 0 01-2 2H5a2 2 0 01-2-2V8zm5 3a1 1 0 011-1h2a1 1 0 110 2H9a1 1 0 01-1-1z" clip-rule="evenodd" />
+                                                    </svg>
+                                                    <span x-text="company.industry"></span>
+                                                </p>
+                                            </div>
+                                            <div class="mt-2 flex items-center text-sm text-gray-500 sm:mt-0">
+                                                 <span class="mr-1">Top Stacks:</span>
+                                                 <span x-text="company.top_skills.join(', ')"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </li>
+                            </template>
+
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Sidebar: Market Trends -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4">Market Trends</h2>
+                    <div class="bg-white shadow sm:rounded-lg">
+                        <div class="px-4 py-5 sm:p-6">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900">Trending Skills</h3>
+                            <div class="mt-5">
+                                <ul class="space-y-3">
+                                    <template x-for="(trend, index) in trends" :key="index">
+                                        <li class="flex justify-between items-center text-sm">
+                                            <span class="font-medium text-gray-700" x-text="trend.name"></span>
+                                            <span class="text-gray-500" x-text="trend.count + ' Jobs'"></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 bg-white shadow sm:rounded-lg">
+                        <div class="px-4 py-5 sm:p-6">
+                             <h3 class="text-lg leading-6 font-medium text-gray-900">About</h3>
+                             <p class="mt-2 text-sm text-gray-500">
+                                 This Vertical Demand Graph tracks hiring intent across tech sectors.
+                                 It identifies not just jobs, but strategic capability shifts.
+                             </p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function dashboard() {
+            return {
+                companies: [],
+                trends: [],
+                async init() {
+                    console.log("Fetching data...");
+                    try {
+                        const cResp = await fetch('/api/companies');
+                        this.companies = await cResp.json();
+
+                        const tResp = await fetch('/api/trends');
+                        this.trends = await tResp.json();
+                    } catch (e) {
+                        console.error("Error fetching data", e);
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
