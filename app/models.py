@@ -1,58 +1,58 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, DateTime, Text, Boolean
-from sqlalchemy.orm import relationship
 from datetime import datetime
-from app.database import Base
+from typing import List, Optional
+from pydantic import BaseModel, Field, ConfigDict
 
-class Company(Base):
-    __tablename__ = "companies"
+# Helper for ObjectId (since Mongo uses them)
+# Pydantic V2 style
 
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, index=True)
-    domain = Column(String, unique=True, index=True)
-    industry = Column(String)
+class Skill(BaseModel):
+    name: str
+    category: str
 
-    jobs = relationship("JobPost", back_populates="company")
-    signals = relationship("DemandSignal", back_populates="company")
+class Company(BaseModel):
+    id: Optional[str] = Field(None, alias="_id")
+    name: str
+    domain: str
+    industry: str
 
-class JobPost(Base):
-    __tablename__ = "job_posts"
+    # We will compute job_count/signal_count dynamically
 
-    id = Column(Integer, primary_key=True, index=True)
-    company_id = Column(Integer, ForeignKey("companies.id"))
-    title = Column(String)
-    description = Column(Text)
-    url = Column(String)
-    posted_date = Column(DateTime, default=datetime.utcnow)
+    model_config = ConfigDict(populate_by_name=True)
 
-    company = relationship("Company", back_populates="jobs")
-    skills = relationship("JobSkill", back_populates="job")
+class JobPost(BaseModel):
+    id: Optional[str] = Field(None, alias="_id")
+    company_id: str # Reference to Company _id
+    title: str
+    description: str
+    url: str
+    posted_date: datetime = Field(default_factory=datetime.utcnow)
+    skills: List[Skill] = []
 
-class Skill(Base):
-    __tablename__ = "skills"
+    model_config = ConfigDict(populate_by_name=True)
 
-    id = Column(Integer, primary_key=True, index=True)
-    name = Column(String, unique=True, index=True)
-    category = Column(String) # Language, Framework, Cloud, etc.
+class DemandSignal(BaseModel):
+    id: Optional[str] = Field(None, alias="_id")
+    company_id: str # Reference to Company _id
+    signal_type: str
+    description: str
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
-    job_skills = relationship("JobSkill", back_populates="skill")
+    model_config = ConfigDict(populate_by_name=True)
 
-class JobSkill(Base):
-    __tablename__ = "job_skills"
+# API Response Models
 
-    id = Column(Integer, primary_key=True, index=True)
-    job_id = Column(Integer, ForeignKey("job_posts.id"))
-    skill_id = Column(Integer, ForeignKey("skills.id"))
+class CompanySummary(BaseModel):
+    id: str = Field(..., alias="_id")
+    name: str
+    industry: str
+    domain: str
+    job_count: int = 0
+    signal_count: int = 0
+    top_skills: List[str] = []
 
-    job = relationship("JobPost", back_populates="skills")
-    skill = relationship("Skill", back_populates="job_skills")
+    model_config = ConfigDict(populate_by_name=True)
 
-class DemandSignal(Base):
-    __tablename__ = "demand_signals"
-
-    id = Column(Integer, primary_key=True, index=True)
-    company_id = Column(Integer, ForeignKey("companies.id"))
-    signal_type = Column(String) # e.g., "Tech Adoption", "Hiring Spike"
-    description = Column(String)
-    created_at = Column(DateTime, default=datetime.utcnow)
-
-    company = relationship("Company", back_populates="signals")
+class TrendItem(BaseModel):
+    name: str
+    category: str
+    count: int

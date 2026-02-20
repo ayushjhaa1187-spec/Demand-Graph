@@ -1,107 +1,117 @@
 from fastapi import FastAPI, Depends, HTTPException
-from fastapi.staticfiles import StaticFiles
-from sqlalchemy.orm import Session
-from sqlalchemy import func, desc
-from typing import List, Optional
-from pydantic import BaseModel
-from datetime import datetime
+from fastapi.middleware.cors import CORSMiddleware
+from motor.motor_asyncio import AsyncIOMotorDatabase
+from typing import List
+from bson import ObjectId
 
-from app.database import SessionLocal, engine
-from app.models import Company, JobPost, Skill, JobSkill, DemandSignal
+from app.database import get_database
+from app.models import CompanySummary, TrendItem
 
-app = FastAPI(title="Vertical Demand Graph")
+app = FastAPI(title="Vertical Demand Graph (MongoDB)")
 
-# Dependency
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-# --- Pydantic Schemas ---
-
-class SkillSchema(BaseModel):
-    name: str
-    category: str
-    count: Optional[int] = None # For aggregations
-
-    class Config:
-        from_attributes = True
-
-class SignalSchema(BaseModel):
-    signal_type: str
-    description: str
-    created_at: datetime
-
-    class Config:
-        from_attributes = True
-
-class CompanySummary(BaseModel):
-    id: int
-    name: str
-    industry: str
-    domain: str
-    job_count: int
-    signal_count: int
-    top_skills: List[str] = []
-
-    class Config:
-        from_attributes = True
-
-class CompanyDetail(CompanySummary):
-    signals: List[SignalSchema]
-    recent_jobs: List[dict] # simplified
-
-# --- Endpoints ---
+# Allow all origins for MVP (especially GitHub Pages)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/api/companies", response_model=List[CompanySummary])
-def list_companies(db: Session = Depends(get_db)):
-    companies = db.query(Company).all()
+async def list_companies(db: AsyncIOMotorDatabase = Depends(get_database)):
+    # Aggregation Pipeline to join jobs and signals
+    pipeline = [
+        {
+            "$lookup": {
+                "from": "jobs",
+                "localField": "_id",
+                "foreignField": "company_id",
+                "as": "jobs"
+            }
+        },
+        {
+            "$lookup": {
+                "from": "signals",
+                "localField": "_id",
+                "foreignField": "company_id",
+                "as": "signals"
+            }
+        },
+        {
+            "$addFields": {
+                "job_count": {"$size": "$jobs"},
+                "signal_count": {"$size": "$signals"},
+                # Extract all skills from all jobs
+                "all_skills": {
+                    "$reduce": {
+                        "input": "$jobs",
+                        "initialValue": [],
+                        "in": {"$concatArrays": ["$$value", "$$this.skills"]}
+                    }
+                }
+            }
+        },
+        # We need to compute top skills. This is hard in a single stage without extensive unwinding.
+        # For MVP simplicity, let's just project what we have and sort in Python or do a simple  if pre-computed.
+        # Actually, let's try to unwind and group for skills in a separate facet if performance matters,
+        # but for small data, Python processing is fine.
+        # Let's do the 'unwind' approach to be 'NoSQL-native'.
+    ]
+
+    # Executing the basic pipeline first
+    cursor = db.companies.aggregate(pipeline)
     results = []
 
-    for c in companies:
-        job_count = db.query(JobPost).filter(JobPost.company_id == c.id).count()
-        signal_count = db.query(DemandSignal).filter(DemandSignal.company_id == c.id).count()
+    async for doc in cursor:
+        # Calculate Top Skills in Python for simplicity
+        # Doc has 'all_skills': [{'name': 'Python', ...}, ...]
+        skill_counts = {}
+        for s in doc.get("all_skills", []):
+            skill_counts[s['name']] = skill_counts.get(s['name'], 0) + 1
 
-        # Get top 3 skills for this company
-        top_skills = (
-            db.query(Skill.name, func.count(JobSkill.id).label('count'))
-            .join(JobSkill).join(JobPost)
-            .filter(JobPost.company_id == c.id)
-            .group_by(Skill.name)
-            .order_by(desc('count'))
-            .limit(3)
-            .all()
-        )
+        sorted_skills = sorted(skill_counts.items(), key=lambda x: x[1], reverse=True)
+        top_skills = [s[0] for s in sorted_skills[:3]]
 
         results.append({
-            "id": c.id,
-            "name": c.name,
-            "industry": c.industry,
-            "domain": c.domain,
-            "job_count": job_count,
-            "signal_count": signal_count,
-            "top_skills": [s[0] for s in top_skills]
+            "_id": str(doc["_id"]),
+            "name": doc["name"],
+            "industry": doc["industry"],
+            "domain": doc["domain"],
+            "job_count": doc["job_count"],
+            "signal_count": doc["signal_count"],
+            "top_skills": top_skills
         })
 
-    # Sort by signal count (hottest companies first)
+    # Sort by signal count
     results.sort(key=lambda x: x["signal_count"], reverse=True)
     return results
 
-@app.get("/api/trends")
-def get_trends(db: Session = Depends(get_db)):
-    # Aggregate demand for skills across all jobs
-    trends = (
-        db.query(Skill.name, Skill.category, func.count(JobSkill.id).label('count'))
-        .join(JobSkill)
-        .group_by(Skill.name, Skill.category)
-        .order_by(desc('count'))
-        .limit(10)
-        .all()
-    )
+@app.get("/api/trends", response_model=List[TrendItem])
+async def get_trends(db: AsyncIOMotorDatabase = Depends(get_database)):
+    pipeline = [
+        {"$unwind": "$skills"},
+        {
+            "$group": {
+                "_id": {"name": "$skills.name", "category": "$skills.category"},
+                "count": {"$sum": 1}
+            }
+        },
+        {"$sort": {"count": -1}},
+        {"$limit": 10}
+    ]
 
-    return [{"name": t[0], "category": t[1], "count": t[2]} for t in trends]
+    cursor = db.jobs.aggregate(pipeline)
+    trends = []
+    async for doc in cursor:
+        trends.append({
+            "name": doc["_id"]["name"],
+            "category": doc["_id"]["category"],
+            "count": doc["count"]
+        })
 
-# Mount static files (will be created in next step)
-app.mount("/", StaticFiles(directory="app/static", html=True), name="static")
+    return trends
+
+@app.get("/")
+def health_check():
+    return {"status": "ok", "message": "Vertical Demand Graph API is running"}

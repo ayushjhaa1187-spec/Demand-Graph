@@ -1,5 +1,6 @@
 fastapi
 uvicorn
-sqlalchemy
-pydantic
-requests
+motor
+dnspython
+pydantic[email]
+python-multipart
