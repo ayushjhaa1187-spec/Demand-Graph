@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vertical Demand Graph</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-900 font-sans" x-data="dashboard()">
+
+    <!-- Header -->
+    <header class="bg-white shadow">
+        <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8 flex justify-between items-center">
+            <h1 class="text-3xl font-bold text-gray-900">Vertical Demand Graph</h1>
+            <div>
+                 <span class="text-sm bg-blue-100 text-blue-800 py-1 px-3 rounded-full mr-2">Live Signal</span>
+                 <input type="text" x-model="apiUrl" placeholder="API URL (e.g. http://localhost:8000)" class="text-xs border rounded p-1 w-48">
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
+        <!-- Error Message -->
+        <div x-show="error" class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">
+             <strong class="font-bold">Error!</strong>
+             <span class="block sm:inline" x-text="error"></span>
+        </div>
+
+        <div class="px-4 py-6 sm:px-0">
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+                <!-- Main Feed: Company Signals -->
+                <div class="lg:col-span-2">
+                    <h2 class="text-xl font-semibold mb-4">Real-Time Intent Signals</h2>
+                    <div class="bg-white shadow overflow-hidden sm:rounded-md">
+                        <ul role="list" class="divide-y divide-gray-200">
+
+                            <template x-for="company in companies" :key="company._id">
+                                <li class="block hover:bg-gray-50 transition duration-150">
+                                    <div class="px-4 py-4 sm:px-6">
+                                        <div class="flex items-center justify-between">
+                                            <p class="text-sm font-medium text-indigo-600 truncate" x-text="company.name"></p>
+                                            <div class="ml-2 flex-shrink-0 flex">
+                                                <template x-if="company.signal_count > 0">
+                                                    <p class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                                                        <span x-text="company.signal_count"></span> Signals
+                                                    </p>
+                                                </template>
+                                                <template x-if="company.signal_count === 0">
+                                                    <p class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                                                        Stable
+                                                    </p>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="mt-2 sm:flex sm:justify-between">
+                                            <div class="sm:flex">
+                                                <p class="flex items-center text-sm text-gray-500">
+                                                    <span x-text="company.job_count + ' Open Roles'"></span>
+                                                </p>
+                                                <p class="mt-2 flex items-center text-sm text-gray-500 sm:mt-0 sm:ml-6">
+                                                    <span x-text="company.industry"></span>
+                                                </p>
+                                            </div>
+                                            <div class="mt-2 flex items-center text-sm text-gray-500 sm:mt-0">
+                                                 <span class="mr-1">Top Stacks:</span>
+                                                 <span x-text="company.top_skills.join(', ')"></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </li>
+                            </template>
+
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Sidebar: Market Trends -->
+                <div>
+                    <h2 class="text-xl font-semibold mb-4">Market Trends</h2>
+                    <div class="bg-white shadow sm:rounded-lg">
+                        <div class="px-4 py-5 sm:p-6">
+                            <h3 class="text-lg leading-6 font-medium text-gray-900">Trending Skills</h3>
+                            <div class="mt-5">
+                                <ul class="space-y-3">
+                                    <template x-for="(trend, index) in trends" :key="index">
+                                        <li class="flex justify-between items-center text-sm">
+                                            <span class="font-medium text-gray-700" x-text="trend.name"></span>
+                                            <span class="text-gray-500" x-text="trend.count + ' Jobs'"></span>
+                                        </li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function dashboard() {
+            return {
+                companies: [],
+                trends: [],
+                apiUrl: '', // Default to relative path for Vercel
+                error: null,
+                async init() {
+                    // Check if we are in local dev not on port 8000
+                    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+                         if (window.location.port && window.location.port !== '8000') {
+                             // Assuming API is on 8000
+                             this.apiUrl = 'http://localhost:8000';
+                         }
+                    }
+
+                    this.fetchData();
+
+                    // Re-fetch when apiUrl changes
+                    this.$watch('apiUrl', () => this.fetchData());
+                },
+                async fetchData() {
+                    console.log("Fetching from", this.apiUrl);
+                    this.error = null;
+                    try {
+                        const cResp = await fetch(this.apiUrl + '/api/companies');
+                        if (!cResp.ok) throw new Error('Failed to fetch companies');
+                        this.companies = await cResp.json();
+
+                        const tResp = await fetch(this.apiUrl + '/api/trends');
+                        if (!tResp.ok) throw new Error('Failed to fetch trends');
+                        this.trends = await tResp.json();
+                    } catch (e) {
+                        console.error("Error fetching data", e);
+                        this.error = e.message + ". Check API URL.";
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
