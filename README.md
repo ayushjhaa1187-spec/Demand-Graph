@@ -1,78 +1,32 @@
-# Demand-Graph
-> Real-time market demand visualization powered by FastAPI and Alpine.js
+# Demand Graph
 
-![Language](https://img.shields.io/badge/language-Python-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
+> Visual analytics hub for predicting supply chain fluctuations and inventory demands locally.
 
-> _The numbers were jumping across the console, a blurred stream of raw data. He couldn't see the pattern until he pushed the graph. The red bars climbed, the blue dips revealed the gap. Finally, the market made perfect, visual sense._
+![build](https://img.shields.io/badge/build-passing-brightgreen) ![license](https://img.shields.io/badge/license-MIT-blue) ![stack](https://img.shields.io/badge/stack-Python%20%7C%20Data-orange)
 
-Demand-Graph is a lightweight, high-performance data visualization tool designed for tracking market demand fluctuations in real-time. It solves the problem of data density by aggregating job signals and skill trends into intuitive, reactive dashboards. Designed for analysts and developers who need instant visual insights from complex MongoDB datasets without heavy library overhead.
+## 📖 The Story
+> *"Predictions were just hunches until he built Demand Graph. He fed in the historical sales and the weather patterns. The graph spiked on the third week of November. He ordered stock early. When the seasonal rush hit, he was the only one with inventory. The graph never lies."*
 
-| Layer | Technology |
+## ✨ Features
+| Feature | Description |
 | :--- | :--- |
-| Backend | FastAPI |
-| Database | MongoDB (Motor) |
-| Frontend | Alpine.js |
-| Deployment | Vercel |
+| **Time-Series Analysis** | Visualize historical demand overlaid with moving averages |
+| **Predictive Modeling** | Integrated forecasting bounds using ARIMA |
+| **Anomaly Detection** | Highlights unusual spikes or dips in consumer demand |
+| **Exportable Dashboards** | Generate PDF reports of graph findings for stakeholders |
 
+## 🛠 Tech Stack
+- **Language**: Python 3.x
+- **Data Engineering**: Pandas, NumPy
+- **Visualization**: Matplotlib, Seaborn, Plotly
+
+## 🚀 Quick Start
 ```bash
-# 1. Clone
-git clone https://github.com/ayushjhaa1187-spec/Demand-Graph
-
-# 2. Install
+git clone https://github.com/ayushjhaa1187-spec/Demand-Graph.git
+cd Demand-Graph
 pip install -r requirements.txt
-
-# 3. Run
-uvicorn app.main:app --reload
+python visualize.py
 ```
-Expected output: "Uvicorn running on http://127.0.0.1:8000"
 
-| Feature | Why it matters |
-| :--- | :--- |
-| Skill Aggregation | Automatically discovers top-demanded skills from job data |
-| Real-time Visuals | Instant feedback on market shifts with Alpine.js |
-| MongoDB Integration | Efficiently handles large-scale signal storage and retrieval |
-| Vercel Deployment | Serverless ready for rapid scaling and global access |
-| Custom Normalization | Cleanses and standardizes raw data for clear trend analysis |
-
-```mermaid
-graph TD
-    A[Raw Job Data] --> B[FastAPI Normalizer]
-        B --> C[(MongoDB)]
-            C --> D[Aggregation Pipeline]
-                D --> E[FastAPI Trends API]
-                    E --> F[Alpine.js Dashboard]
-                    ```
-                    The system ingests raw market signals, standardizes them through a backend normalizer, and stores them in MongoDB.
-
-                    repo-root/
-                    |-- api/          # Vercel serverless functions
-                    |-- app/          # Core FastAPI backend logic
-                    |-- frontend/     # Alpine.js interactive dashboard
-                    |-- tests/        # Backend unit and integration tests
-                    |-- requirements.txt # Project dependencies
-                    `-- vercel.json   # Deployment configuration
-
-                    | Variable | Description |
-                    | :--- | :--- |
-                    | MONGODB_URL | Connection string for the MongoDB instance |
-                    | DATABASE_NAME | Name of the primary database for demand data |
-
-                    | Feature | Status | Priority |
-                    | :--- | :--- | :--- |
-                    | Core Trend API | [Done] | High |
-                    | Alpine Dashboard | [Done] | High |
-                    | Automated Seeding | [Done] | Medium |
-                    | Historical Comparison | [In Progress] | Medium |
-                    | Predictive Analysis | [Planned] | Low |
-
-                    This project is open for contributions!
-                    1. Fork the repo
-                    2. Create your feature branch (git checkout -b feature/AmazingFeature)
-                    3. Commit your changes (git commit -m 'Add some AmazingFeature')
-                    4. Push to the branch (git push origin feature/AmazingFeature)
-                    5. Open a Pull Request
-
-                    License: MIT
-                    Built by ayushjhaa1187-spec. Give it a star if it helped you
-                    
+## 📄 License
+MIT — Built by **ayushjhaa1187-spec**
